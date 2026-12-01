@@ -1,0 +1,4 @@
+ffbbde0b2338714f12b2dc5841c7be2235795b46b5ffff72d9ca998c9fb28e88  bootstrap-ledger.mjs
+1d414873fe977434fe1bb578c5a8f177f124b0d2c49be74a1766852f7e8054f6  export-characters-nishiki.mjs
+e983c9c03f3629fa9663501411af337af865f6ff4deb7d4869b57d343c83117f  promote-memos.mjs
+ee713414fe52a0bfb66b128a4fc974f27c51b0ba02c6b4da75bb7681a7ca293a  run-checks.mjs

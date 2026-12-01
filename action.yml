@@ -1,0 +1,135 @@
+name: 'Plotailor Headless Checks'
+description: 'Run Plotailor headless manuscript and ledger check CLIs (zero external dependencies)'
+branding:
+  icon: 'check-circle'
+  color: 'blue'
+
+inputs:
+  command:
+    description: 'CLI command to run: run-checks, export-characters-nishiki, bootstrap-ledger, promote-memos, or none (setup only)'
+    required: false
+    default: 'run-checks'
+  input:
+    description: 'Input file path (used by run-checks and export-characters-nishiki)'
+    required: false
+    default: ''
+  profile:
+    description: 'Check profile for run-checks: core, style, or all'
+    required: false
+    default: 'core'
+  ledger:
+    description: 'Directory containing characters.yaml / timeline.yaml / hooks.yaml (for run-checks)'
+    required: false
+    default: ''
+  output:
+    description: 'Output file path (used by run-checks and export-characters-nishiki)'
+    required: false
+    default: ''
+  title:
+    description: 'Title metadata for report header (for run-checks)'
+    required: false
+    default: ''
+  source:
+    description: 'Source/attribution metadata for report header (for run-checks)'
+    required: false
+    default: ''
+  verbose:
+    description: 'Set to true to pass --verbose to run-checks'
+    required: false
+    default: 'false'
+  args:
+    description: 'Additional CLI arguments (or full arguments for bootstrap-ledger / promote-memos)'
+    required: false
+    default: ''
+  node-version:
+    description: 'Node.js version to setup'
+    required: false
+    default: '24'
+
+outputs:
+  cli-dir:
+    description: 'Directory containing the bundled .mjs CLI scripts'
+    value: ${{ github.action_path }}/dist
+  report-path:
+    description: 'Output report path if output input was provided'
+    value: ${{ steps.run.outputs.report-path }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Run Plotailor CLI
+      id: run
+      shell: bash
+      env:
+        ACTION_DIST_DIR: ${{ github.action_path }}/dist
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_INPUT: ${{ inputs.input }}
+        INPUT_PROFILE: ${{ inputs.profile }}
+        INPUT_LEDGER: ${{ inputs.ledger }}
+        INPUT_OUTPUT: ${{ inputs.output }}
+        INPUT_TITLE: ${{ inputs.title }}
+        INPUT_SOURCE: ${{ inputs.source }}
+        INPUT_VERBOSE: ${{ inputs.verbose }}
+        INPUT_ARGS: ${{ inputs.args }}
+      run: |
+        set -euo pipefail
+
+        case "$INPUT_COMMAND" in
+          run-checks|export-characters-nishiki|bootstrap-ledger|promote-memos|none)
+            ;;
+          *)
+            echo "Error: invalid command '$INPUT_COMMAND'. Expected run-checks, export-characters-nishiki, bootstrap-ledger, promote-memos, or none." >&2
+            exit 1
+            ;;
+        esac
+
+        if [ "$INPUT_COMMAND" = "none" ]; then
+          echo "Plotailor CLIs available in: $ACTION_DIST_DIR"
+          exit 0
+        fi
+
+        BUNDLE_PATH="$ACTION_DIST_DIR/${INPUT_COMMAND}.mjs"
+        if [ ! -f "$BUNDLE_PATH" ]; then
+          echo "Error: bundled CLI not found at $BUNDLE_PATH" >&2
+          exit 1
+        fi
+
+        ARGS=()
+        if [ -n "$INPUT_INPUT" ]; then
+          ARGS+=("$INPUT_INPUT")
+        fi
+
+        if [ "$INPUT_COMMAND" = "run-checks" ]; then
+          if [ -n "$INPUT_PROFILE" ]; then
+            ARGS+=("--profile" "$INPUT_PROFILE")
+          fi
+          if [ -n "$INPUT_LEDGER" ]; then
+            ARGS+=("--ledger" "$INPUT_LEDGER")
+          fi
+          if [ -n "$INPUT_TITLE" ]; then
+            ARGS+=("--title" "$INPUT_TITLE")
+          fi
+          if [ -n "$INPUT_SOURCE" ]; then
+            ARGS+=("--source" "$INPUT_SOURCE")
+          fi
+          if [ "$INPUT_VERBOSE" = "true" ]; then
+            ARGS+=("--verbose")
+          fi
+        fi
+
+        if [ -n "$INPUT_OUTPUT" ]; then
+          ARGS+=("-o" "$INPUT_OUTPUT")
+          echo "report-path=$INPUT_OUTPUT" >> "$GITHUB_OUTPUT"
+        fi
+
+        if [ -n "$INPUT_ARGS" ]; then
+          read -r -a EXTRA_ARGS <<< "$INPUT_ARGS"
+          ARGS+=("${EXTRA_ARGS[@]}")
+        fi
+
+        node "$BUNDLE_PATH" "${ARGS[@]}"
